@@ -12,6 +12,8 @@
 export const OPEN_RE = /^(\s{0,3})(!!!)[ \t]*([A-Za-z][A-Za-z0-9_-]*)[ \t]*(.*)$/;
 export const CLOSE_RE = /^\s{0,3}!!!(?:->|<-)?[ \t]*$/;
 
+export const SINGLE_LINE_CLOSE_RE = /(?:[ \t]+(!!!(?:->|<-)?)|[ \t]*(!!!(?:->|<-)))[ \t]*$/;
+
 export interface OpenFence {
 	type: string;
 	title: string;
@@ -21,6 +23,10 @@ export interface OpenFence {
 	typeStart: number;
 	typeEnd: number;
 	titleStart: number;
+	isSingleLine?: boolean;
+	closeMarker?: string;
+	closeStart?: number;
+	closeEnd?: number;
 }
 
 export const parseOpenFence = (line: string): OpenFence | null => {
@@ -32,6 +38,31 @@ export const parseOpenFence = (line: string): OpenFence | null => {
 	const markerEnd = markerStart + m[2].length;
 	const typeStart = line.indexOf(m[3], markerEnd);
 	const typeEnd = typeStart + m[3].length;
+
+	const afterType = line.slice(typeEnd);
+	const closeM = SINGLE_LINE_CLOSE_RE.exec(afterType);
+	if (closeM) {
+		const closeMarker = closeM[1] || closeM[2];
+		const closeStart = line.lastIndexOf(closeMarker);
+		const closeEnd = closeStart + closeMarker.length;
+		const title = afterType.slice(0, closeM.index).trim();
+		const titleStart = title ? line.indexOf(title, typeEnd) : typeEnd;
+
+		return {
+			type: m[3],
+			title,
+			markerStart,
+			markerEnd,
+			typeStart,
+			typeEnd,
+			titleStart,
+			isSingleLine: true,
+			closeMarker,
+			closeStart,
+			closeEnd,
+		};
+	}
+
 	const title = m[4].trim();
 
 	return {

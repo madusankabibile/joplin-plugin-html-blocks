@@ -45,6 +45,11 @@
 	line-height: 1.55;
 }
 
+.joplin-source[hidden],
+.joplin-source {
+	display: none !important;
+}
+
 @media (prefers-color-scheme: dark) {
 	.jhtml {
 		--jh-bg: var(--joplin-background-color, #1d2024);

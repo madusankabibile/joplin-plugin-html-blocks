@@ -52,6 +52,42 @@ export default (_context: { contentScriptId: string }) => {
 				const def = resolveBlock(open.type);
 				const meta: BlockMeta = { def, rawType: open.type, title: open.title };
 
+				if (open.isSingleLine) {
+					const lineText = lineAt(state, startLine);
+					meta.sourceOpen = lineText;
+					meta.sourceContent = '';
+					meta.sourceClose = '';
+
+					const oldParent = state.parentType;
+					const oldLineMax = state.lineMax;
+					state.parentType = 'jhtml';
+
+					if (!isMarkdownMode(def)) {
+						const token = state.push('jhtml_raw', 'div', 0);
+						token.block = true;
+						token.map = [startLine, startLine + 1];
+						token.meta = meta;
+						token.content = '';
+					} else {
+						const tokenOpen = state.push('jhtml_open', 'div', 1);
+						tokenOpen.block = true;
+						tokenOpen.markup = '!!!';
+						tokenOpen.map = [startLine, startLine + 1];
+						tokenOpen.meta = meta;
+
+						const tokenClose = state.push('jhtml_close', 'div', -1);
+						tokenClose.block = true;
+						tokenClose.markup = open.closeMarker || '!!!->';
+						tokenClose.meta = meta;
+					}
+
+					state.parentType = oldParent;
+					state.lineMax = oldLineMax;
+					state.line = startLine + 1;
+
+					return true;
+				}
+
 				// Find the matching closing fence, allowing for nested blocks.
 				let nextLine = startLine;
 				let depth = 1;
@@ -62,8 +98,9 @@ export default (_context: { contentScriptId: string }) => {
 					if (state.sCount[nextLine] - state.blkIndent >= 4) continue;
 
 					const text = lineAt(state, nextLine);
-					if (parseOpenFence(text)) {
-						depth += 1;
+					const nestedOpen = parseOpenFence(text);
+					if (nestedOpen) {
+						if (!nestedOpen.isSingleLine) depth += 1;
 					} else if (isCloseFence(text)) {
 						depth -= 1;
 						if (depth === 0) {
@@ -76,6 +113,23 @@ export default (_context: { contentScriptId: string }) => {
 				// Unclosed blocks run to the end of the note rather than being
 				// dropped - that keeps the preview usable while still typing.
 				const contentEnd = haveEndMarker ? nextLine : endLine;
+
+				const openLine = lineAt(state, startLine);
+				const closeLine = haveEndMarker ? lineAt(state, contentEnd) : '';
+				const rawContent = startLine + 1 < contentEnd
+					? state.getLines(startLine + 1, contentEnd, state.blkIndent, false)
+					: '';
+
+				const hasContent = rawContent.length > 0;
+				const hasClose = !!closeLine;
+				if (hasContent) {
+					meta.sourceOpen = openLine + '\n';
+					meta.sourceClose = hasClose ? '\n' + closeLine : '';
+				} else {
+					meta.sourceOpen = hasClose ? openLine + '\n' : openLine;
+					meta.sourceClose = hasClose ? closeLine : '';
+				}
+				meta.sourceContent = rawContent;
 
 				const oldParent = state.parentType;
 				const oldLineMax = state.lineMax;
@@ -106,9 +160,14 @@ export default (_context: { contentScriptId: string }) => {
 
 						if (!isEnd) {
 							const text = lineAt(state, line);
-							if (parseOpenFence(text)) innerDepth += 1;
-							else if (isCloseFence(text)) innerDepth -= 1;
-							else if (innerDepth === 0 && isCellSeparator(text)) isSeparator = true;
+							const openFence = parseOpenFence(text);
+							if (openFence) {
+								if (!openFence.isSingleLine) innerDepth += 1;
+							} else if (isCloseFence(text)) {
+								innerDepth -= 1;
+							} else if (innerDepth === 0 && isCellSeparator(text)) {
+								isSeparator = true;
+							}
 						}
 
 						if (isEnd || isSeparator) {
@@ -123,7 +182,7 @@ export default (_context: { contentScriptId: string }) => {
 
 					const tokenClose = state.push('jhtml_close', 'div', -1);
 					tokenClose.block = true;
-					tokenClose.markup = '!!!->';
+					tokenClose.markup = haveEndMarker ? lineAt(state, contentEnd).trim() : '!!!->';
 					tokenClose.meta = meta;
 				} else {
 					state.lineMax = contentEnd;
@@ -138,7 +197,7 @@ export default (_context: { contentScriptId: string }) => {
 
 					const tokenClose = state.push('jhtml_close', 'div', -1);
 					tokenClose.block = true;
-					tokenClose.markup = '!!!->';
+					tokenClose.markup = haveEndMarker ? lineAt(state, contentEnd).trim() : '!!!->';
 					tokenClose.meta = meta;
 				}
 

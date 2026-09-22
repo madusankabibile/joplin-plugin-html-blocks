@@ -36,6 +36,23 @@ const buildDecorations = (state: EditorState): DecorationSet => {
 		if (open) {
 			const def = resolveBlock(open.type);
 			const id = def ? def.id : 'unknown';
+
+			if (open.isSingleLine) {
+				const depth = Math.min(stack.length + 1, 4);
+				builder.add(line.from, line.from, lineDecoration(
+					`cm-jhtml-line cm-jhtml-fence cm-jhtml-fence-open cm-jhtml-fence-close cm-jhtml-b-${id} cm-jhtml-depth-${depth}`,
+				));
+				builder.add(line.from + open.markerStart, line.from + open.markerEnd, markerMark);
+				builder.add(line.from + open.typeStart, line.from + open.typeEnd, def ? typeMark : unknownTypeMark);
+				if (open.title && open.titleStart !== undefined) {
+					builder.add(line.from + open.titleStart, line.from + open.titleStart + open.title.length, titleMark);
+				}
+				if (open.closeStart !== undefined && open.closeEnd !== undefined) {
+					builder.add(line.from + open.closeStart, line.from + open.closeEnd, markerMark);
+				}
+				continue;
+			}
+
 			stack.push(id);
 
 			const depth = Math.min(stack.length, 4);

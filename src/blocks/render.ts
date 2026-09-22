@@ -17,6 +17,9 @@ export interface BlockMeta {
 	def: BlockDefinition | null;
 	rawType: string;
 	title: string;
+	sourceOpen?: string;
+	sourceClose?: string;
+	sourceContent?: string;
 }
 
 /** Renders inline markdown (or just escapes, in the preview). */
@@ -27,6 +30,19 @@ export const escapeHtml = (text: string): string => String(text)
 	.replace(/</g, '&lt;')
 	.replace(/>/g, '&gt;')
 	.replace(/"/g, '&quot;');
+
+export const escapeAttr = (text: string): string => escapeHtml(text)
+	.replace(/\n/g, '&#10;')
+	.replace(/\r/g, '&#13;');
+
+export const sourceHtml = (meta: BlockMeta): string => {
+	if (meta.sourceOpen === undefined) return '';
+	const lang = escapeHtml(meta.def ? meta.def.id : meta.rawType);
+	const open = escapeAttr(meta.sourceOpen || '');
+	const close = escapeAttr(meta.sourceClose || '');
+	const content = escapeHtml(meta.sourceContent || '');
+	return `<pre class="joplin-source" hidden data-joplin-language="${lang}" data-joplin-source-open="${open}" data-joplin-source-close="${close}">${content}</pre>`;
+};
 
 // Modes whose contents are plain markdown and are therefore handed back to the
 // normal block tokenizer. Everything else is consumed line by line instead.
@@ -39,7 +55,7 @@ export const isMarkdownMode = (def: BlockDefinition | null): boolean => {
 
 export const classesFor = (meta: BlockMeta): string => {
 	const def = meta.def;
-	const out = ['jhtml'];
+	const out = ['jhtml', 'joplin-editable'];
 
 	if (!def) {
 		out.push('jhtml-plain', 'jhtml-unknown', 'jhtml-t-soft');
@@ -76,7 +92,7 @@ export const headHtml = (meta: BlockMeta, inline: InlineRenderer): string => {
 const wrapperOpen = (meta: BlockMeta, extraClass = ''): string => {
 	const classes = `${classesFor(meta)}${extraClass ? ` ${extraClass}` : ''}`;
 	const type = escapeHtml(meta.def ? meta.def.id : meta.rawType);
-	return `<div class="${classes}" data-jhtml-type="${type}">`;
+	return `<div class="${classes}" data-jhtml-type="${type}">${sourceHtml(meta)}`;
 };
 
 export const containerOpen = (meta: BlockMeta, inline: InlineRenderer): string => {
@@ -84,14 +100,14 @@ export const containerOpen = (meta: BlockMeta, inline: InlineRenderer): string =
 	const mode = def ? def.mode : 'plain';
 
 	if (mode === 'quote') {
-		return `<blockquote class="${classesFor(meta)}" data-jhtml-type="${escapeHtml(def.id)}">` +
+		return `<blockquote class="${classesFor(meta)}" data-jhtml-type="${escapeHtml(def.id)}">${sourceHtml(meta)}` +
 			'<div class="jhtml-body">';
 	}
 
 	if (mode === 'details') {
 		const title = meta.title || def.titleHint || def.label;
 		const open = def.open ? ' open' : '';
-		return `<details class="${classesFor(meta)}" data-jhtml-type="${escapeHtml(def.id)}"${open}>` +
+		return `<details class="${classesFor(meta)}" data-jhtml-type="${escapeHtml(def.id)}"${open}>${sourceHtml(meta)}` +
 			`<summary class="jhtml-summary">${inline(title)}</summary>` +
 			'<div class="jhtml-body">';
 	}
