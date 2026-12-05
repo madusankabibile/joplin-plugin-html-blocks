@@ -223,7 +223,7 @@ export default (_context: { contentScriptId: string }) => {
 		},
 
 		assets: (theme?: any) => {
-			const result: any[] = [{ name: './style.css' }];
+			const result: any[] = [{ name: 'style.css' }];
 			if (theme) {
 				const rules: string[] = [];
 				if (theme.color) rules.push(`--joplin-color: ${theme.color};`);
